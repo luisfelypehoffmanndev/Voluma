@@ -89,7 +89,8 @@ const styles = StyleSheet.create({
     gap: layout.cardGap,
   },
   search: {
-    minHeight: 50,
+    height: 50,
+    paddingVertical: 0,
     borderRadius: shape.control,
     paddingHorizontal: spacing.lg,
     backgroundColor: theme.surfaceContainerHigh,
