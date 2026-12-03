@@ -16,7 +16,7 @@ import { artSlugFor } from '@/movements/library';
 import { useQuery } from '@/store/data';
 import { FLAG_SUGGESTED_WORKOUTS, useFlag } from '@/store/flags';
 import { GYM } from '@/world';
-import { fonts, layout, muscleColor, section, shape, spacing, theme, tint } from '@/theme/tokens';
+import { colors, fonts, layout, muscleColor, section, shape, spacing, theme, tint } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { BarbellIcon, ChevronRightIcon, ListIcon, PlusIcon } from '@/ui/icons';
@@ -60,7 +60,6 @@ export default function PlanScreen() {
     <Screen>
       <Header
         title="Plano"
-        badge={{ icon: <ListIcon size={26} color="#FFFFFF" filled />, color: section.plan }}
         subtitle={
           data
             ? `${trainingDays} ${trainingDays === 1 ? 'dia' : 'dias'} de treino na semana`
@@ -172,15 +171,15 @@ export default function PlanScreen() {
             </>
           ) : null}
 
-          <Label style={styles.sectionLabel}>MOVIMENTOS</Label>
+          <Label style={styles.sectionLabel}>EXERCÍCIOS</Label>
           <Card onPress={() => router.push('/catalog')}>
             <View style={styles.catalog}>
               <View style={styles.catalogIcon}>
                 <BarbellIcon size={26} color={theme.onSurface} />
               </View>
               <View style={styles.catalogText}>
-                <Text style={styles.catalogTitle}>{`${data?.catalogSize ?? 0} no catálogo`}</Text>
-                <Meta>Adicionar, apagar e organizar por grupo</Meta>
+                <Text style={styles.catalogTitle}>Lista de exercícios</Text>
+                <Meta>{`${data?.catalogSize ?? 0} exercícios. Adicionar, apagar e organizar`}</Meta>
               </View>
               <ChevronRightIcon size={18} color={theme.outline} />
             </View>
@@ -274,7 +273,7 @@ const styles = StyleSheet.create({
   todayText: {
     fontFamily: fonts.sansSemiBold,
     fontSize: 11,
-    color: '#FFFFFF',
+    color: colors.textOnAccent,
   },
   workout: {
     fontFamily: fonts.display,

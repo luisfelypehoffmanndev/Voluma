@@ -137,7 +137,7 @@ export function StatsPanel() {
       <ProgressCard candidates={data.candidates} since={data.since} width={chartWidth} />
 
       <Card>
-        <CardTitle icon={<BodyIcon size={18} color={theme.onSurfaceVariant} />}>{`Volume por grupo · últimos ${GROUP_DAYS} dias`}</CardTitle>
+        <CardTitle icon={<BarbellIcon size={18} color={theme.onSurfaceVariant} />}>{`Volume por grupo · últimos ${GROUP_DAYS} dias`}</CardTitle>
         <HBarList
           width={chartWidth}
           rows={groups.map((group) => ({

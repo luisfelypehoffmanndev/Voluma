@@ -29,15 +29,14 @@ import {
   weekdayOf,
 } from '@/domain/week';
 import { bumpData, useQuery } from '@/store/data';
-import { colors, fontSize, fonts, layout, radius, section, shape, spacing, theme, tint } from '@/theme/tokens';
+import { colors, fontSize, fonts, layout, radius, section, shape, spacing, theme } from '@/theme/tokens';
 import { Card } from '@/ui/Card';
 import { LoadError } from '@/ui/LoadError';
 import { shortDate } from '@/ui/relative';
 import { RoundButton } from '@/ui/Screen';
 import { useTabBarClearance } from '@/ui/tabBar';
 import { Body, Label, Meta, Mono } from '@/ui/Text';
-import { BarbellIcon, ChevronLeftIcon, ChevronRightIcon } from '@/ui/icons';
-import { Flame } from '@/ui/Flame';
+import { BarbellIcon, ChevronLeftIcon, ChevronRightIcon, FlameIcon } from '@/ui/icons';
 import { MovementFigure } from '@/ui/MovementFigure';
 import { artSlugFor } from '@/movements/library';
 
@@ -139,6 +138,7 @@ export function CalendarPanel() {
         <RoundButton
           icon={<ChevronLeftIcon size={18} />}
           onPress={() => shiftMonth(-1)}
+          accessibilityLabel="Mês anterior"
         />
         <View style={styles.monthTitle}>
           <Body>{monthLabel(cursor.getMonth())}</Body>
@@ -147,18 +147,19 @@ export function CalendarPanel() {
         <RoundButton
           icon={<ChevronRightIcon size={18} />}
           onPress={() => shiftMonth(1)}
+          accessibilityLabel="Próximo mês"
         />
       </View>
       {/* O resumo do mes em dois blocos, com icone: quantos treinos e a
           sequencia atual. Le-se antes do calendario, de relance. */}
       <View style={styles.stats}>
         <StatTile
-          icon={<BarbellIcon size={22} color={section.history} />}
+          icon={<BarbellIcon size={22} color={section.history} filled />}
           value={String(month.data?.trained.size ?? 0)}
           label={`treinos em ${monthLabel(cursor.getMonth()).toLowerCase()}`}
         />
         <StatTile
-          icon={<Flame size={34} />}
+          icon={<FlameIcon size={22} color={section.history} filled />}
           value={String(streak.data ?? 0)}
           label={(streak.data ?? 0) === 1 ? 'dia seguido' : 'dias seguidos'}
         />
@@ -351,7 +352,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: tint(section.history, 0.16),
+    backgroundColor: theme.surfaceContainerHigh,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,

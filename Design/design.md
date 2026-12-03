@@ -4,14 +4,14 @@
 
 ## 1. Princípio
 
-**Preto, branco e vermelho.** Três cores, uma combinação reconhecida no mundo todo. O app monocromático da primeira versão era bonito e mudo: quem tem dificuldade para se localizar (pense numa pessoa idosa) não sabia em que parte do app estava. Um arco-íris por seção também não serve, porque vira bagunça.
+**Preto e branco.** O vermelho saiu em 03/12/2026, a pedido. Quem diz em que parte do app a pessoa está é o título da tela e o nome da aba na barra. Cor só aparece nos gráficos com amigos, para separar uma pessoa da outra, e nos apps de academia, que trazem a própria cor de destaque.
 
-- **Vermelho (`#B83B3B`), só em detalhes**: o selo ao lado do título de cada aba, o selo HOJE e o contorno do dia de hoje, os quadrados de ícone do Perfil e ícones pequenos de destaque (halter, chama). Nunca em superfície grande.
+- **Destaque (`#F2F2F2`)**: o selo HOJE, o contorno do dia de hoje e os ícones de destaque. Título de aba sem selo ao lado, e ícone de linha sem quadrado atrás.
 - **Botão principal, aba ativa, chip e segmented ativos**: brancos, com texto preto.
 - **Branco**: texto e o estado "feito" (série marcada, dia treinado).
 - **Preto e cinzas escuros**: fundo e cards.
 
-Nada de gradiente decorativo, glow, sombra pesada ou emoji. Ação destrutiva também é vermelha, e sempre pede confirmação ou oferece desfazer.
+Nada de gradiente decorativo, glow, sombra pesada ou emoji. Ação destrutiva sempre pede confirmação ou oferece desfazer.
 
 ## 2. Cores
 
@@ -73,10 +73,11 @@ Rótulo de seção em caixa alta só onde ajuda a escanear ("SEMANA", "EXERCÍCI
 - **Stepper de carga e reps** (bloco da série da vez): número grande no centro (Jakarta 800, tabular), botões − e + de 48, toque longo acelera, toque no número abre o teclado.
 - **Chip e Segmented**: pílula; ativo em `primaryContainer` com texto `onPrimary`, inativo em `surfaceContainerHigh`.
 - **Célula marcável**: quadrado arredondado; marcada em `success` com check.
-- **Barra de abas**: largura cheia, opaca (`background`, divisor de 1px em cima), colada no fundo, Ionicons 24 **com o nome da aba embaixo** (só ícone não dizia o que era cada aba), contorno quando inativo (`outline`) e preenchido quando ativo (`onSurface`), 58 + área segura. **Sem botão central**: começar o treino é o botão principal da aba Hoje.
+- **Barra de abas**: largura cheia, opaca (`background`, divisor de 1px em cima), colada no fundo, Phosphor 24 **com o nome da aba embaixo** (só ícone não dizia o que era cada aba), contorno quando inativo (`outline`) e preenchido quando ativo (`onSurface`), 58 + área segura. **Sem botão central**: começar o treino é o botão principal da aba Hoje.
 - **Sheet e modal**: fundo `surfaceContainer`, fundo atrás escurecido. Ação destrutiva em `error`, sempre com confirmação ou desfazer.
 - **Estado vazio**: ícone de contorno, uma frase do que fazer e um botão que resolve.
-- **Ícones**: Ionicons em todo o app (`src/ui/icons.tsx`), contorno por padrão, preenchido para ativo, monocromáticos.
+- **Ícones**: Phosphor em todo o app (`src/ui/icons.tsx`, desenhos em `src/ui/phosphor.ts`, licença MIT), contorno por padrão, preenchido para ativo, monocromáticos.
+- **Perfil**: lista curta, uma linha por item. Liga e desliga usa a chave; a caixa de marcar é só das séries.
 
 ## 6. Movimento e toque
 

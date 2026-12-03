@@ -7,7 +7,7 @@ import { adoptPresetsForDays, createPushPullLegs, startEmpty } from '@/db/onboar
 import { listLocalPresets } from '@/db/repo';
 import { DEFAULT_TRAINING_DAYS, assignCycle, assignPresetCycle } from '@/domain/templates';
 import type { GymPreset, Weekday } from '@/domain/types';
-import { weekdayInitials, weekdayName } from '@/domain/week';
+import { weekdayName } from '@/domain/week';
 import { bumpData, useQuery } from '@/store/data';
 import { FLAG_SUGGESTED_WORKOUTS, useFlag } from '@/store/flags';
 import { useOnboarding } from '@/store/onboarding';
@@ -54,7 +54,7 @@ export default function OnboardingScreen() {
   const replay = useLocalSearchParams<{ replay?: string }>().replay === '1';
 
   const [step, setStep] = useState(0);
-  const [start, setStart] = useState<Start | null>(null);
+  const [start, setStart] = useState<Start | null>('ppl');
   const [days, setDays] = useState<Weekday[]>([...DEFAULT_TRAINING_DAYS]);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -244,7 +244,7 @@ function Welcome() {
         </Mono>
       </Staged>
       <Staged delay={IGNITION.tagline.delay} duration={IGNITION.tagline.duration}>
-        <Body style={styles.lead}>O volume do seu treino, semana a semana.</Body>
+        <Body style={styles.lead}>Anote seu treino e veja sua evolução.</Body>
       </Staged>
     </View>
   );
@@ -252,7 +252,7 @@ function Welcome() {
 
 const HOW_IT_WORKS = [
   { title: 'Plano', text: 'O que você faz em cada dia da semana. Monta uma vez, vale toda semana.' },
-  { title: 'Hoje', text: 'Abra o treino, ajuste as cargas e marque o que fez. O volume soma sozinho.' },
+  { title: 'Hoje', text: 'Abra o treino, ajuste o peso e marque cada série. O app soma tudo sozinho.' },
   { title: 'Histórico', text: 'Cada treino finalizado é comparado com o mesmo dia da semana anterior.' },
 ] as const;
 
@@ -287,8 +287,8 @@ function ChooseStart({
   const options: { value: Start; title: string; text: string }[] = [
     {
       value: 'ppl',
-      title: 'Push / Pull / Legs',
-      text: 'Empurrar, puxar e pernas, 5 exercícios por dia. Você escolhe os dias e ajusta as cargas no primeiro treino.',
+      title: 'Treino pronto (Push / Pull / Legs)',
+      text: 'Um dia para empurrar, um para puxar e um para pernas. 5 exercícios por dia. Você só escolhe os dias.',
     },
     ...(presets.length > 0
       ? [
@@ -302,14 +302,14 @@ function ChooseStart({
     {
       value: 'empty',
       title: 'Montar do zero',
-      text: 'A semana vazia, com o catálogo de exercícios pronto para escolher.',
+      text: 'A semana começa vazia e você escolhe cada exercício.',
     },
   ];
 
   return (
     <View style={styles.section}>
       <Body style={styles.heading}>Como quer começar?</Body>
-      <Meta>Dá para mudar tudo depois, na aba Plano.</Meta>
+      <Meta>Se não souber, fique com o treino pronto. Dá para mudar tudo depois.</Meta>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -345,7 +345,6 @@ function ChooseDays({
   start: Start | null;
   presets: GymPreset[];
 }) {
-  const initials = weekdayInitials();
   const isPresets = start === 'presets';
   const plan = isPresets
     ? assignPresetCycle(days, presets).map((item) => ({
@@ -365,7 +364,7 @@ function ChooseDays({
       <Meta>
         {isPresets
           ? 'As fichas sugeridas seguem a ordem dos dias marcados.'
-          : 'O ciclo Push, Pull, Legs segue a ordem dos dias marcados.'}
+          : 'Push é empurrar, Pull é puxar e Legs é pernas. O app distribui nos dias marcados.'}
       </Meta>
 
       <View style={styles.days}>
@@ -381,7 +380,7 @@ function ChooseDays({
             >
               <View style={[styles.day, selected && styles.daySelected]}>
                 <Label style={selected ? styles.dayLabelSelected : undefined}>
-                  {initials[weekday]}
+                  {weekdayName(weekday).slice(0, 3)}
                 </Label>
               </View>
             </PressableSurface>
@@ -506,8 +505,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   day: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.square,
     alignItems: 'center',
     justifyContent: 'center',

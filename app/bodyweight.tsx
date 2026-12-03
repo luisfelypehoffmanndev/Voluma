@@ -8,6 +8,7 @@ import { formatWeight } from '@/domain/volume';
 import { bumpData, useQuery } from '@/store/data';
 import { colors, fontSize, hitSlop, radius, spacing } from '@/theme/tokens';
 import { relativeTime } from '@/ui/relative';
+import { ConfirmModal } from '@/ui/ConfirmModal';
 import { confirm } from '@/ui/haptics';
 import { PressableSurface } from '@/ui/PressableSurface';
 import { LoadError } from '@/ui/LoadError';
@@ -41,6 +42,7 @@ export default function BodyWeightScreen() {
   // Ref, e nao estado: dois toques no mesmo quadro passariam pelo estado antigo
   // e gravariam o peso duas vezes.
   const busy = useRef(false);
+  const [removing, setRemoving] = useState<{ id: string; weightKg: number } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const save = async () => {
@@ -53,7 +55,7 @@ export default function BodyWeightScreen() {
       bumpData();
       goBackOr(router, '/');
     } catch {
-      setActionError('Não foi possível registrar o peso');
+      setActionError('O peso não foi salvo. Toque em Salvar peso para tentar de novo.');
     } finally {
       busy.current = false;
     }
@@ -68,7 +70,7 @@ export default function BodyWeightScreen() {
       bumpData();
       reload();
     } catch {
-      setActionError('Não foi possível apagar o registro');
+      setActionError('O registro não foi apagado. Tente de novo.');
     } finally {
       busy.current = false;
     }
@@ -76,7 +78,7 @@ export default function BodyWeightScreen() {
 
   return (
     <Screen>
-      <Header title="Peso" back />
+      <Header title="Peso corporal" back />
 
       <View style={styles.dial}>
         <Label>Quilos</Label>
@@ -140,7 +142,7 @@ export default function BodyWeightScreen() {
             </View>
             <Pressable
               hitSlop={hitSlop}
-              onPress={() => void remove(log.id)}
+              onPress={() => setRemoving(log)}
               accessibilityRole="button"
               accessibilityLabel={`Apagar o registro de ${formatWeight(log.weightKg)} kg`}
             >
@@ -160,8 +162,18 @@ export default function BodyWeightScreen() {
         borderRadius={radius.pill}
         style={[styles.save, { bottom: insets.bottom + spacing.xl }]}
       >
-        <Body style={styles.saveLabel}>Registrar</Body>
+        <Body style={styles.saveLabel}>Salvar peso</Body>
       </PressableSurface>
+
+      <ConfirmModal
+        visible={removing != null}
+        title={`Apagar o registro de ${formatWeight(removing?.weightKg ?? 0)} kg?`}
+        message="Não dá para desfazer."
+        cancelLabel="Cancelar"
+        confirmLabel="Apagar"
+        onClose={() => setRemoving(null)}
+        onConfirm={() => removing && void remove(removing.id)}
+      />
     </Screen>
   );
 }

@@ -26,14 +26,14 @@ export function SessionHud({ title, current, currentSet }: Props) {
   return (
     <View style={styles.hud}>
       <View style={styles.titleRow}>
-        <Label numberOfLines={1} style={styles.routine}>
-          {title.toUpperCase()}
-        </Label>
         <RoundButton
           icon={<ArrowLeftIcon size={20} />}
           onPress={() => router.back()}
           accessibilityLabel="Voltar"
         />
+        <Label numberOfLines={1} style={styles.routine}>
+          {title.toUpperCase()}
+        </Label>
       </View>
       <Text style={styles.exercise} numberOfLines={2} maxFontSizeMultiplier={1.3}>
         {current ?? 'Tudo feito!'}

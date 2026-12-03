@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, Text } from 'react-native';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { listBodyWeightLogs } from '@/db/repo';
 import type { Profile } from '@/domain/types';
@@ -8,186 +8,109 @@ import { formatWeight } from '@/domain/volume';
 import { useQuery } from '@/store/data';
 import { FLAG_STAFF_PANEL, STAFF_PANEL_NOTICE, useFlag } from '@/store/flags';
 import { useFriends } from '@/store/friends';
+import { usePrefs } from '@/store/prefs';
 import { useProfile } from '@/store/profile';
 import { useAuth } from '@/sync/auth';
 import { signedAvatarUrls } from '@/sync/avatar';
 import { syncStatusText } from '@/sync/status';
 import { isCloudConfigured } from '@/sync/supabase';
-import { colors, fonts, people, section, spacing, theme } from '@/theme/tokens';
-import { usePrefs } from '@/store/prefs';
+import { fonts, people, shape, spacing, theme } from '@/theme/tokens';
 import { Avatar } from '@/ui/Avatar';
 import { Button } from '@/ui/Button';
-import { Card } from '@/ui/Card';
-import { pickAvatar } from '@/ui/profile/pickAvatar';
-import { CheckCell } from '@/ui/CheckCell';
+import { ConfirmModal } from '@/ui/ConfirmModal';
 import { confirm, preview } from '@/ui/haptics';
-import { relativeTime } from '@/ui/relative';
+import {
+  ChevronRightIcon,
+  CloudIcon,
+  HelpIcon,
+  ImageIcon,
+  PeopleIcon,
+  PersonIcon,
+  PhoneIcon,
+  ShareIcon,
+  SignOutIcon,
+  SyncIcon,
+  TrashIcon,
+  type IconProps,
+} from '@/ui/icons';
 import { LoadError } from '@/ui/LoadError';
+import { PressableSurface } from '@/ui/PressableSurface';
+import { pickAvatar } from '@/ui/profile/pickAvatar';
+import { relativeTime } from '@/ui/relative';
 import { Header, Screen } from '@/ui/Screen';
 import { useTabBarClearance } from '@/ui/tabBar';
-import { Body, Label, Meta } from '@/ui/Text';
-import { ConfirmModal } from '@/ui/ConfirmModal';
-import { BodyIcon, ChevronRightIcon, CloudIcon, ImageIcon, InfoIcon, PeopleIcon, PersonIcon, PhoneIcon, ShareIcon, SyncIcon } from '@/ui/icons';
+import { Body, Meta } from '@/ui/Text';
 
 /**
  * Perfil: o que e seu e nao e treino — peso, preferencias, conta, creditos.
  *
- * Era "Ajustes", e o plano da semana e o catalogo moravam aqui. Sairam para a
- * aba Plano: montar o treino e conteudo, e conteudo escondido atras de um icone
- * de configuracao e conteudo que ninguem acha.
+ * Quem voce e em cima, o peso como numero, e o resto numa lista curta. Cada
+ * linha diz uma coisa so: o card por item repetia o titulo na linha de baixo
+ * ("Peso corporal" / "Registrar peso") e fazia a tela rolar sem precisar.
  */
 export default function ProfileScreen() {
   const clearance = useTabBarClearance();
-  const router = useRouter();
-
-  const { data: weights, error, reload } = useQuery(useCallback(() => listBodyWeightLogs(1), []));
+  const { error, data: weights, reload } = useQuery(useCallback(() => listBodyWeightLogs(1), []));
   const signedIn = useAuth((state) => state.status === 'signedIn');
-  const latest = weights?.[0] ?? null;
 
   return (
     <Screen>
-      <Header title="Perfil" badge={{ icon: <PersonIcon size={26} color="#FFFFFF" filled />, color: section.profile }} />
+      <Header title="Perfil" />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* So o peso le o banco nesta tela; vibracao, nuvem e creditos
-            continuam funcionando mesmo se a consulta falhar. */}
-        {error ? <LoadError error={error} onRetry={reload} /> : null}
+        {signedIn ? <Identity /> : null}
 
-        {/* Tres grupos, com nome. Nove cards seguidos, todos do mesmo
-            tamanho e sem titulo, nao diziam onde procurar o que. */}
-        <Label style={styles.sectionLabel}>VOCÊ</Label>
+        {/* So o peso le o banco nesta tela; o resto continua funcionando mesmo
+            se a consulta falhar. */}
+        {error ? <LoadError error={error} onRetry={reload} /> : <Weight latest={weights?.[0] ?? null} />}
 
-        <Card onPress={() => router.push('/bodyweight')}>
-          <CardTitle color={section.profile} icon={<BodyIcon size={18} color="#FFFFFF" filled />}>Peso corporal</CardTitle>
-          <View style={styles.row}>
-            <View style={styles.rowText}>
-              <Body>{latest ? `${formatWeight(latest.weightKg)} kg` : 'Registrar peso'}</Body>
-              <Meta>{latest ? relativeTime(latest.loggedAt) : 'sem registro ainda'}</Meta>
-            </View>
-            <ChevronRightIcon size={16} color={colors.textSecondary} />
-          </View>
-        </Card>
+        {signedIn ? <SocialGroup /> : null}
 
-        <PublicProfileCard />
+        <AppGroup />
 
-        <AvatarCard />
-
-        {/* O rotulo do grupo so aparece com conta: sem login estes quatro cards
-            somem, e um titulo sozinho e pior que nenhum. */}
-        {signedIn ? <Label style={styles.sectionLabel}>SOCIAL</Label> : null}
-
-        <FriendsCard />
-
-        <SharingCard />
-
-        <Label style={styles.sectionLabel}>APP</Label>
-
-
-        <MotionCard />
-
-        <SyncCard />
-
-        <CreditsCard />
+        {/* Nao e enfeite: as figuras sao CC BY-SA 4.0, e BY quer dizer que o
+            credito tem que estar visivel para quem usa o app. */}
+        <Meta style={styles.credits}>
+          Figuras dos exercícios: Bryl Lim, workout-guide, derivado de Everkinetic, CC BY-SA 4.0
+        </Meta>
       </ScrollView>
     </Screen>
   );
 }
 
-
-/**
- * Vibracao ao confirmar.
- *
- * A caixa e a mesma `CheckCell` do registro de treino, e nao um `Switch`: o §7
- * do brief proibe toggle redondo, e o §6 diz que o app tem UMA linguagem para
- * celula marcavel. Um switch de plataforma aqui seria a segunda.
- *
- * O accent repetido nao infringe a regra de "um por tela": esta e a unica caixa
- * desta tela, e nenhum outro elemento daqui usa accent.
- */
-function MotionCard() {
-  const haptics = usePrefs((state) => state.haptics);
-  const setHaptics = usePrefs((state) => state.setHaptics);
-
-  return (
-    <Card>
-      <CardTitle color={section.profile} icon={<PhoneIcon size={18} color="#FFFFFF" filled />}>Vibração</CardTitle>
-      <View style={styles.row}>
-        <View style={styles.rowText}>
-          <Body>Feedback tátil</Body>
-        </View>
-        <CheckCell
-          checked={haptics}
-          onPress={() => {
-            // Vibra ao LIGAR, para o toque ser a propria demonstracao do que
-            // acabou de ser ativado. Ao desligar, silencio — vibrar para dizer
-            // "nao vou mais vibrar" seria contraditorio.
-            if (!haptics) preview();
-            setHaptics(!haptics);
-          }}
-        />
-      </View>
-    </Card>
-  );
-}
-
-/**
- * O perfil publico — o @ com que amigos acham a pessoa.
- *
- * So aparece com conta, porque o perfil vive so no Supabase: nao ha o que
- * mostrar a amigos de quem usa o app so neste aparelho.
- *
- * Tambem e a porta de entrada de quem ja estava logado antes desta tela
- * existir: essa pessoa nao passa mais pelo login, entao o card em estado
- * "definir" e o unico caminho ate o @ dela.
- */
-function PublicProfileCard() {
+/** A foto, o @ e o caminho para mudar os dois. */
+function Identity() {
   const router = useRouter();
-  const status = useAuth((state) => state.status);
   const { profile, loading, error } = useProfile();
-
-  if (status !== 'signedIn') return null;
-
+  const path = profile?.avatarPath ?? null;
+  const uri = useAvatarUri(path);
   const meta = profileMeta({ profile, loading, error });
 
   return (
-    <Card onPress={() => router.push('/profile-setup')}>
-      <CardTitle color={section.profile} icon={<PersonIcon size={18} color="#FFFFFF" filled />}>Perfil</CardTitle>
-      <View style={styles.row}>
-        <View style={styles.rowText}>
-          <Body>{profile ? `@${profile.handle}` : 'Definir @'}</Body>
-          {meta ? <Meta>{meta}</Meta> : null}
-        </View>
-        <ChevronRightIcon size={16} color={colors.textSecondary} />
+    <View style={styles.identity}>
+      <Avatar handle={profile?.handle ?? ''} uri={uri} path={path} color={people.self} size={56} />
+      <View style={styles.identityText}>
+        <Text style={styles.handle} numberOfLines={1}>
+          {profile ? `@${profile.handle}` : 'Sua conta'}
+        </Text>
+        {meta ? <Meta>{meta}</Meta> : null}
       </View>
-    </Card>
+      <Button
+        variant="inline"
+        label={profile ? 'Editar' : 'Definir @'}
+        onPress={() => router.push('/profile-setup')}
+      />
+    </View>
   );
 }
 
-/**
- * A foto de perfil: escolher da galeria ou remover.
- *
- * Separada do card do @ porque o @ abre outra tela e a foto nao — tocar numa
- * abre o seletor do sistema na hora. So com perfil: a foto mora no perfil.
- *
- * Quem ve: amigos aceitos e quem recebeu um pedido seu. O texto diz isso,
- * porque e a unica pergunta que alguem faz antes de subir o proprio rosto.
- */
-function AvatarCard() {
-  const status = useAuth((state) => state.status);
-  const profile = useProfile((state) => state.profile);
-  const loading = useProfile((state) => state.loading);
-  const setAvatar = useProfile((state) => state.setAvatar);
-  const removeAvatar = useProfile((state) => state.removeAvatar);
-  // A URL guarda de qual caminho ela e: trocou a foto, a URL antiga deixa de
-  // valer sozinha, sem precisar ser zerada.
+/** A URL guarda de qual caminho ela e: trocou a foto, a antiga deixa de valer. */
+function useAvatarUri(path: string | null): string | null {
   const [signed, setSigned] = useState<{ path: string; uri: string | null } | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
 
-  const path = profile?.avatarPath ?? null;
-  const uri = signed && signed.path === path ? signed.uri : null;
   useEffect(() => {
     let cancelled = false;
     if (!path) return;
@@ -202,59 +125,7 @@ function AvatarCard() {
     };
   }, [path]);
 
-  if (status !== 'signedIn' || !profile) return null;
-
-  async function choose() {
-    setFailure(null);
-    try {
-      const jpeg = await pickAvatar();
-      if (!jpeg) return;
-      if ((await setAvatar(jpeg)) === 'error') setFailure('Não foi possível salvar a foto');
-    } catch {
-      setFailure('Não foi possível abrir a foto');
-    }
-  }
-
-  async function remove() {
-    setFailure(null);
-    if ((await removeAvatar()) === 'error') setFailure('Não foi possível remover a foto');
-  }
-
-  return (
-    <Card>
-      <CardTitle color={section.profile} icon={<ImageIcon size={18} color="#FFFFFF" filled />}>Foto</CardTitle>
-      <View style={styles.avatarRow}>
-        <Avatar
-          handle={profile.handle}
-          uri={uri}
-          path={path}
-          color={people.self}
-          size={72}
-        />
-        <View style={styles.rowText}>
-          <Meta>
-            {failure ?? 'Visível apenas para amigos'}
-          </Meta>
-          <View style={styles.avatarActions}>
-            <Button
-              variant="inline"
-              label={path ? 'Trocar foto' : 'Escolher foto'}
-              onPress={() => void choose()}
-              disabled={loading}
-            />
-            {path ? (
-              <Button
-                variant="inline"
-                label="Remover"
-                onPress={() => void remove()}
-                disabled={loading}
-              />
-            ) : null}
-          </View>
-        </View>
-      </View>
-    </Card>
-  );
+  return signed && signed.path === path ? signed.uri : null;
 }
 
 function profileMeta({
@@ -279,147 +150,152 @@ function profileMeta({
   return traits.length > 0 ? traits.join(' · ') : null;
 }
 
-/**
- * Amigos: quantos sao, e quantos pedidos esperam resposta.
- *
- * Pedido pendente aparece no subtitulo e nao como sinal colorido — o brief
- * proibe cor de estado, e um numero ja diz o que precisa ser dito.
- */
-function FriendsCard() {
+/** O peso corporal como numero, com o botao do lado. */
+function Weight({ latest }: { latest: { weightKg: number; loggedAt: string } | null }) {
   const router = useRouter();
-  const status = useAuth((state) => state.status);
+
+  return (
+    <View style={styles.weight}>
+      <View style={styles.weightText}>
+        <Meta>Peso corporal</Meta>
+        {latest ? (
+          <Text style={styles.weightValue} maxFontSizeMultiplier={1.3}>
+            {formatWeight(latest.weightKg)}
+            <Text style={styles.weightUnit}> kg</Text>
+          </Text>
+        ) : (
+          <Body>Nenhum registro ainda</Body>
+        )}
+        {latest ? <Meta>{relativeTime(latest.loggedAt)}</Meta> : null}
+      </View>
+      <Button variant="primary" label="Registrar" onPress={() => router.push('/bodyweight')} />
+    </View>
+  );
+}
+
+function SocialGroup() {
+  const router = useRouter();
   const lists = useFriends((state) => state.lists);
+  const { profile, save, loading } = useProfile();
+  const setAvatar = useProfile((state) => state.setAvatar);
+  const removeAvatar = useProfile((state) => state.removeAvatar);
+  const [failure, setFailure] = useState<string | null>(null);
 
-  if (status !== 'signedIn') return null;
+  async function choose() {
+    setFailure(null);
+    try {
+      const jpeg = await pickAvatar();
+      if (!jpeg) return;
+      if ((await setAvatar(jpeg)) === 'error') setFailure('Não foi possível salvar a foto');
+    } catch {
+      setFailure('Não foi possível abrir a foto');
+    }
+  }
+
+  async function remove() {
+    setFailure(null);
+    if ((await removeAvatar()) === 'error') setFailure('Não foi possível remover a foto');
+  }
+
+  const hasPhoto = profile?.avatarPath != null;
 
   return (
-    <Card onPress={() => router.push('/friends')}>
-      <CardTitle color={section.profile} icon={<PeopleIcon size={18} color="#FFFFFF" filled />}>Amigos</CardTitle>
-      <View style={styles.row}>
-        <View style={styles.rowText}>
-          <Body>{friendsTitle(lists.accepted.length)}</Body>
-          <Meta>{friendsMeta(lists.incoming.length)}</Meta>
-        </View>
-        <ChevronRightIcon size={16} color={colors.textSecondary} />
-      </View>
-    </Card>
+    <Group>
+      <Row
+        icon={PeopleIcon}
+        label="Amigos"
+        value={friendsValue(lists.accepted.length, lists.incoming.length)}
+        onPress={() => router.push('/friends')}
+      />
+      {profile ? (
+        <>
+          <Row
+            icon={ShareIcon}
+            label="Mostrar meus números"
+            meta={profile.sharesStats ? 'Seus amigos veem seus números' : 'Ninguém vê seus números'}
+            toggle={profile.sharesStats}
+            onPress={() => {
+              confirm();
+              void save({ sharesStats: !profile.sharesStats }, true);
+            }}
+          />
+          <Row
+            icon={ImageIcon}
+            label={hasPhoto ? 'Trocar foto' : 'Escolher foto'}
+            meta={failure ?? 'Só seus amigos veem'}
+            disabled={loading}
+            onPress={() => void choose()}
+          />
+          {hasPhoto ? (
+            <Row icon={TrashIcon} label="Remover foto" disabled={loading} plain onPress={() => void remove()} />
+          ) : null}
+        </>
+      ) : null}
+    </Group>
   );
 }
 
-function friendsTitle(count: number): string {
-  if (count === 0) return 'Adicionar amigos';
-  return count === 1 ? '1 amigo' : `${count} amigos`;
+/** Pedido pendente vem antes do total: e o que espera resposta. */
+function friendsValue(count: number, pending: number): string | undefined {
+  if (pending > 0) return pending === 1 ? '1 pedido' : `${pending} pedidos`;
+  return count > 0 ? String(count) : 'Adicionar';
 }
 
-function friendsMeta(pending: number): string {
-  if (pending === 0) return 'Buscar e gerenciar';
-  return pending === 1 ? '1 pedido pendente' : `${pending} pedidos pendentes`;
-}
-
-/**
- * O toggle unico de compartilhamento.
- *
- * Um so para tudo — volume, treinos, idade, anos de treino — e desligado por
- * padrao. Permissao por campo multiplicaria a superficie de decisao e a de bug
- * de privacidade, e um padrao que compartilha sem ninguem ter escolhido seria
- * o oposto do resto do app.
- *
- * O @handle NAO entra aqui: e o que permite reconhecer a pessoa, nao um dado
- * de treino.
- *
- * A caixa e a mesma `CheckCell` da vibracao, nao um `Switch` — §7 proibe toggle
- * redondo, e o app tem uma linguagem so para celula marcavel.
- */
-function SharingCard() {
-  const status = useAuth((state) => state.status);
-  const { profile, save } = useProfile();
-
-  if (status !== 'signedIn' || !profile) return null;
-
-  return (
-    <Card>
-      <CardTitle color={section.profile} icon={<ShareIcon size={18} color="#FFFFFF" filled />}>Compartilhar</CardTitle>
-      <View style={styles.row}>
-        <View style={styles.rowText}>
-          <Body>Estatísticas</Body>
-          <Meta>
-            {profile.sharesStats
-              ? 'Compartilhando com amigos'
-              : 'Oculto para amigos'}
-          </Meta>
-        </View>
-        <CheckCell
-          checked={profile.sharesStats}
-          onPress={() => {
-            confirm();
-            void save({ sharesStats: !profile.sharesStats }, true);
-          }}
-        />
-      </View>
-    </Card>
-  );
-}
-
-/**
- * Estado da nuvem, sem alarme visual.
- *
- * O brief proibe cor de estado, entao "pendente" e "sincronizado" se
- * distinguem por texto e por dado — quantas mudancas faltam subir — nao por
- * verde/vermelho.
- */
-function SyncCard() {
+function AppGroup() {
   const router = useRouter();
+  const haptics = usePrefs((state) => state.haptics);
+  const setHaptics = usePrefs((state) => state.setHaptics);
   const { status, email, syncing, pending, lastSync, runSync, signOut } = useAuth();
-  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const staffPanel = useFlag(FLAG_STAFF_PANEL);
-
-  if (!isCloudConfigured) {
-    return (
-      <Card>
-        <CardTitle color={section.profile} icon={<CloudIcon size={18} color="#FFFFFF" filled />}>Nuvem</CardTitle>
-        <View style={styles.rowText}>
-          <Body>Modo offline</Body>
-          <Meta>Configure o .env para sincronizar</Meta>
-        </View>
-      </Card>
-    );
-  }
-
-  if (status !== 'signedIn') {
-    return (
-      <Card onPress={() => router.push('/login')}>
-        <CardTitle color={section.profile} icon={<CloudIcon size={18} color="#FFFFFF" filled />}>Nuvem</CardTitle>
-        <View style={styles.row}>
-          <View style={styles.rowText}>
-            <Body>Entrar</Body>
-            <Meta>Backup e sincronização</Meta>
-            {staffPanel ? <Meta>{STAFF_PANEL_NOTICE}</Meta> : null}
-          </View>
-          <ChevronRightIcon size={16} color={colors.textSecondary} />
-        </View>
-      </Card>
-    );
-  }
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const notice = staffPanel ? STAFF_PANEL_NOTICE : null;
 
   return (
-    <Card>
-      <CardTitle color={section.profile} icon={<CloudIcon size={18} color="#FFFFFF" filled />}>Nuvem</CardTitle>
+    <Group>
+      <Row
+        icon={PhoneIcon}
+        label="Vibrar ao concluir série"
+        toggle={haptics}
+        onPress={() => {
+          // Vibra ao LIGAR, para o toque ser a propria demonstracao do que
+          // acabou de ser ativado. Ao desligar, silencio.
+          if (!haptics) preview();
+          setHaptics(!haptics);
+        }}
+      />
+      <Row icon={HelpIcon} label="Ajuda" onPress={() => router.push('/help')} />
 
-      <Pressable style={styles.row} onPress={() => void runSync()} disabled={syncing}>
-        <View style={styles.rowText}>
-          <Body numberOfLines={1}>{email}</Body>
-          <Meta>{syncStatusText(syncing, pending, lastSync?.error ?? null)}</Meta>
-          {staffPanel ? <Meta>{STAFF_PANEL_NOTICE}</Meta> : null}
-        </View>
-        <SyncIcon size={18} color={colors.textSecondary} />
-      </Pressable>
-
-      <Pressable style={styles.row} onPress={() => setConfirmingSignOut(true)}>
-        <View style={styles.rowText}>
-          <Body>Sair</Body>
-          <Meta>Remove os dados deste aparelho</Meta>
-        </View>
-      </Pressable>
+      {!isCloudConfigured ? (
+        <Row icon={CloudIcon} label="Modo offline" meta="Seus treinos ficam salvos neste aparelho" />
+      ) : status !== 'signedIn' ? (
+        <Row
+          icon={PersonIcon}
+          label="Entrar"
+          meta={['Salva seus treinos na nuvem', notice].filter(Boolean).join('. ')}
+          onPress={() => router.push('/login')}
+        />
+      ) : (
+        <>
+          <Row
+            icon={CloudIcon}
+            label={email ?? 'Nuvem'}
+            meta={[syncStatusText(syncing, pending, lastSync?.error ?? null), notice]
+              .filter(Boolean)
+              .join('. ')}
+            trailing={<SyncIcon size={20} color={theme.outline} />}
+            accessibilityLabel="Sincronizar agora"
+            disabled={syncing}
+            onPress={() => void runSync()}
+          />
+          <Row
+            icon={SignOutIcon}
+            label="Sair"
+            meta="Apaga os dados deste aparelho"
+            plain
+            onPress={() => setConfirmingSignOut(true)}
+          />
+        </>
+      )}
 
       <ConfirmModal
         visible={confirmingSignOut}
@@ -435,107 +311,167 @@ function SyncCard() {
         onClose={() => setConfirmingSignOut(false)}
         onConfirm={() => void signOut()}
       />
-    </Card>
+    </Group>
   );
 }
 
-/**
- * Credito da arte dos movimentos.
- *
- * Nao e enfeite: as figuras sao CC BY-SA 4.0, e BY quer dizer que o credito tem
- * que estar visivel para quem usa o app, nao so no repositorio. Fica no fim de
- * Perfil, que e onde credito costuma morar e onde ninguem tropeca nele.
- */
-function CreditsCard() {
-  return (
-    <Card>
-      <CardTitle color={section.profile} icon={<InfoIcon size={18} color="#FFFFFF" filled />}>Créditos</CardTitle>
+function Group({ children }: { children: ReactNode }) {
+  return <View style={styles.group}>{children}</View>;
+}
+
+type RowProps = {
+  icon: (props: IconProps) => React.ReactElement;
+  label: string;
+  meta?: string | null;
+  /** O dado curto a direita, antes da seta. */
+  value?: string;
+  /** Liga e desliga: a linha inteira e o alvo, a chave so mostra o estado. */
+  toggle?: boolean;
+  trailing?: ReactNode;
+  /** Acao que nao abre tela: sem a seta. */
+  plain?: boolean;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  onPress?: () => void;
+};
+
+function Row({
+  icon: Icon,
+  label,
+  meta,
+  value,
+  toggle,
+  trailing,
+  plain = false,
+  disabled = false,
+  accessibilityLabel,
+  onPress,
+}: RowProps) {
+  const isToggle = toggle !== undefined;
+  const content = (
+    <View style={styles.row}>
+      <Icon size={24} />
       <View style={styles.rowText}>
-        <Body>Figuras dos exercícios</Body>
-        <Meta>Bryl Lim · workout-guide, derivado de Everkinetic · CC BY-SA 4.0</Meta>
+        <Body numberOfLines={1} style={styles.rowLabel}>
+          {label}
+        </Body>
+        {meta ? <Meta>{meta}</Meta> : null}
       </View>
-    </Card>
+      {value ? <Meta>{value}</Meta> : null}
+      {isToggle ? (
+        <View style={[styles.track, toggle && styles.trackOn]}>
+          <View style={[styles.knob, toggle && styles.knobOn]} />
+        </View>
+      ) : null}
+      {trailing ?? (onPress && !isToggle && !plain ? <ChevronRightIcon size={16} color={theme.outline} /> : null)}
+    </View>
+  );
+
+  if (!onPress) return content;
+  return (
+    <PressableSurface
+      feedback="raised"
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={isToggle ? 'switch' : 'button'}
+      accessibilityState={isToggle ? { checked: toggle } : undefined}
+      accessibilityLabel={accessibilityLabel ?? [label, value, meta].filter(Boolean).join(', ')}
+    >
+      {content}
+    </PressableSurface>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionLabel: {
-    marginTop: spacing.lg,
-    marginLeft: spacing.xs,
-    marginBottom: spacing.xs,
-  },
   content: {
     paddingHorizontal: spacing.xl,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
-  row: {
+  identity: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  identityText: {
+    flex: 1,
+  },
+  handle: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 18,
+    color: theme.onSurface,
+  },
+  weight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
     paddingVertical: spacing.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-    marginTop: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.outlineVariant,
+  },
+  weightText: {
+    flex: 1,
+    gap: 2,
+  },
+  weightValue: {
+    fontFamily: fonts.displayBold,
+    fontSize: 42,
+    lineHeight: 50,
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+    color: theme.onSurface,
+  },
+  weightUnit: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 18,
+    letterSpacing: 0,
+    color: theme.onSurfaceVariant,
+  },
+  group: {
+    borderRadius: shape.card,
+    overflow: 'hidden',
+    // O fundo aparece so no vao de um fio entre as linhas: e o divisor.
+    gap: StyleSheet.hairlineWidth,
+    backgroundColor: theme.outlineVariant,
+  },
+  row: {
+    backgroundColor: theme.surfaceContainer,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 58,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   rowText: {
     flex: 1,
-    gap: 2,
-    marginTop: spacing.sm,
   },
-  avatarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    paddingTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-    marginTop: spacing.sm,
+  rowLabel: {
+    fontFamily: fonts.sansMedium,
   },
-  avatarActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
+  // Desenhada: a chave do iOS 26 ignora a cor da bolinha, e branco sobre branco
+  // nao diz se esta ligada.
+  track: {
+    width: 46,
+    height: 28,
+    padding: 3,
+    borderRadius: shape.pill,
+    backgroundColor: theme.surfaceContainerHighest,
   },
-});
-
-/**
- * Titulo de card do Perfil, no jeito dos Ajustes do iPhone: o icone dentro de
- * um quadrado colorido e o nome em texto de corpo. Cada item tem a sua cor, e e
- * por ela que se acha o item sem precisar ler a tela inteira.
- */
-function CardTitle({
-  icon,
-  color,
-  children,
-}: {
-  icon: React.ReactNode;
-  color: string;
-  children: string;
-}) {
-  return (
-    <View style={titleStyles.row}>
-      <View style={[titleStyles.square, { backgroundColor: color }]}>{icon}</View>
-      <Text style={titleStyles.text}>{children}</Text>
-    </View>
-  );
-}
-
-const titleStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  trackOn: {
+    alignItems: 'flex-end',
+    backgroundColor: theme.primaryContainer,
   },
-  square: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
+  knob: {
+    width: 22,
+    height: 22,
+    borderRadius: shape.pill,
+    backgroundColor: theme.onSurfaceVariant,
   },
-  text: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 17,
-    color: theme.onSurface,
+  knobOn: {
+    backgroundColor: theme.onPrimary,
+  },
+  credits: {
+    paddingHorizontal: spacing.xs,
   },
 });

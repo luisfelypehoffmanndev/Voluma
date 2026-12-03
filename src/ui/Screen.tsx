@@ -44,11 +44,11 @@ type HeaderProps = {
   /** Linha de dado sob o titulo — "Segunda · 14 set". Nunca frase de boas-vindas. */
   subtitle?: string;
   /**
-   * Botao de voltar: uma seta para a esquerda, sempre no canto superior direito.
+   * Botao de voltar: uma seta, sempre no canto superior esquerdo.
    *
-   * Um icone e um lugar so, em toda tela que sai — push ou modal. Antes cada
-   * tela escolhia o proprio (chevron, seta para baixo) e o lugar mudava; agora
-   * o polegar sempre acha a saida no mesmo ponto.
+   * Um icone e um lugar so, em toda tela que sai — push ou modal. Ficava a
+   * direita, e no teste de 03/12 quem usou pediu "uma seta para voltar" com ela
+   * na tela: todo mundo procura a saida no canto esquerdo.
    */
   back?: boolean;
   /** Quem nao e rota (o painel do `ExercisePicker`) fecha por conta propria. */
@@ -56,23 +56,24 @@ type HeaderProps = {
   /** Acao a direita: um unico botao redondo, como nos mockups. */
   action?: { icon: ReactNode; onPress: () => void; accessibilityLabel?: string };
   secondaryAction?: { icon: ReactNode; onPress: () => void; accessibilityLabel?: string };
-  /**
-   * O selo da secao: o icone da aba dentro de um quadrado na cor dela. E o que
-   * diz "voce esta no Plano" antes de qualquer leitura.
-   */
-  badge?: { icon: ReactNode; color: string };
 };
 
-/** Cabecalho de tela: titulo a esquerda; acoes e o voltar, redondos, a direita. */
-export function Header({ title, subtitle, back, onBack, action, secondaryAction, badge }: HeaderProps) {
+/** Cabecalho de tela: voltar e titulo a esquerda; acoes, redondas, a direita. */
+export function Header({ title, subtitle, back, onBack, action, secondaryAction }: HeaderProps) {
   const router = useRouter();
 
   return (
     <View style={styles.header}>
+      {back ? (
+        <View style={styles.back}>
+          <RoundButton
+            icon={<ArrowLeftIcon size={20} />}
+            onPress={onBack ?? (() => goBackOr(router, '/'))}
+            accessibilityLabel="Voltar"
+          />
+        </View>
+      ) : null}
       <View style={styles.lead}>
-        {badge ? (
-          <View style={[styles.badge, { backgroundColor: badge.color }]}>{badge.icon}</View>
-        ) : null}
         <View style={styles.title}>
           <Title numberOfLines={1}>{title}</Title>
           {subtitle ? <Meta numberOfLines={1}>{subtitle}</Meta> : null}
@@ -81,13 +82,6 @@ export function Header({ title, subtitle, back, onBack, action, secondaryAction,
       <View style={styles.actions}>
         {secondaryAction ? <RoundButton {...secondaryAction} /> : null}
         {action ? <RoundButton {...action} /> : null}
-        {back ? (
-          <RoundButton
-            icon={<ArrowLeftIcon size={20} />}
-            onPress={onBack ?? (() => goBackOr(router, '/'))}
-            accessibilityLabel="Voltar"
-          />
-        ) : null}
       </View>
     </View>
   );
@@ -119,13 +113,6 @@ export function RoundButton({
 }
 
 const styles = StyleSheet.create({
-  badge: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   screen: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -154,13 +141,16 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
   },
+  back: {
+    marginRight: spacing.md,
+  },
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
   round: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

@@ -100,6 +100,7 @@ export default function RootLayout() {
             <Stack.Screen name="result/[id]" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="day/[weekday]" />
             <Stack.Screen name="catalog" />
+            <Stack.Screen name="help" />
             <Stack.Screen name="library" />
             <Stack.Screen name="presets" />
             <Stack.Screen name="bodyweight" options={{ presentation: 'modal' }} />

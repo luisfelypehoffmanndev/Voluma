@@ -43,7 +43,7 @@ import { sameTargets, targetsFromSets } from '@/domain/targets';
 import { everyWeekday, fromDateKey, weekStartKey, weekdayName, weekdayOf } from '@/domain/week';
 import { bumpData, useQuery } from '@/store/data';
 import { useAuth } from '@/sync/auth';
-import { colors, layout, radius, spacing } from '@/theme/tokens';
+import { colors, layout, radius, spacing, theme } from '@/theme/tokens';
 import { useFlag, useListMotion, useScrollAnimated } from '@/ui/motion';
 import { confirm } from '@/ui/haptics';
 import { BUTTON_HEIGHT, Button } from '@/ui/Button';
@@ -61,7 +61,7 @@ import { SessionHud } from '@/ui/session/SessionHud';
 import { TourTarget } from '@/ui/tour/TourTarget';
 import { SetRow } from '@/ui/SetRow';
 import { COMMIT_DELAY, TargetsEditor } from '@/ui/TargetsEditor';
-import { Body, Meta } from '@/ui/Text';
+import { Body, Label, Meta } from '@/ui/Text';
 import { ActionSheet, type SheetAction } from '@/ui/ActionSheet';
 import { UndoToast, type UndoOffer } from '@/ui/UndoToast';
 import { useWriteBehind } from '@/ui/useWriteBehind';
@@ -161,6 +161,8 @@ export default function SessionScreen() {
   }, []);
   const listMotion = useListMotion();
   const [undo, setUndo] = useState<UndoOffer | null>(null);
+  /** As series que cada pulo desmarcou, para o "Desfazer" da lista devolve-las. */
+  const skippedMarks = useRef(new Map<string, string[]>());
 
   /**
    * Um "termine o que esta pendente" por card, para o Finalizar esperar.
@@ -195,11 +197,12 @@ export default function SessionScreen() {
   const skipToday = useCallback(
     async (sessionId: string, item: SessionExercise) => {
       const unmarked = await skipSessionExercise(sessionId, item.exerciseId);
+      skippedMarks.current.set(item.exerciseId, unmarked);
       bumpData();
       reload();
       setUndo({
         id: Date.now(),
-        message: `${item.exerciseName} · pulado hoje`,
+        message: `Pulado: ${item.exerciseName}`,
         onUndo: () => {
           // Devolve tambem as series que o pulo desmarcou.
           void unskipSessionExercise(sessionId, item.exerciseId, unmarked).then(() => {
@@ -211,6 +214,11 @@ export default function SessionScreen() {
     },
     [reload],
   );
+
+  /** Marcou uma serie: o aviso confirma que gravou e oferece o "Desfazer". */
+  const reportSetDone = useCallback((message: string, onUndo: () => void) => {
+    setUndo({ id: Date.now(), message, onUndo });
+  }, []);
 
   /**
    * A ordem que o usuario acabou de arrastar, na frente do que veio do banco.
@@ -307,7 +315,7 @@ export default function SessionScreen() {
     );
   }
 
-  const { session, catalog, routineId, linked } = data;
+  const { session, catalog, routineId, linked, skippedItems } = data;
   // `items` ja saiu de `data` la em cima, para a soma do volume — aqui so o
   // estreitamento de tipo, que o `if` de carregamento acima ja garantiu.
   const exercises = items ?? [];
@@ -356,7 +364,9 @@ export default function SessionScreen() {
   };
 
   const restoreSkipped = async (exerciseId: string) => {
-    await unskipSessionExercise(session.id, exerciseId);
+    // Devolve tambem as series que o pulo desmarcou, enquanto a tela lembra delas.
+    await unskipSessionExercise(session.id, exerciseId, skippedMarks.current.get(exerciseId));
+    skippedMarks.current.delete(exerciseId);
     bumpData();
     setPicking(false);
     reload();
@@ -385,7 +395,7 @@ export default function SessionScreen() {
   const currentSetLabel =
     currentTotal > 0 ? `Série ${Math.min(currentDone + 1, currentTotal)} de ${currentTotal}` : null;
 
-  const footerBottom = insets.bottom + spacing.xl;
+  const footerBottom = insets.bottom + spacing.sm;
 
   return (
     <Screen
@@ -393,7 +403,7 @@ export default function SessionScreen() {
         <>
           {exercises.length > 0 || session.completedAt ? (
             // Vidro, nunca accent: o accent desta tela e a serie da vez (§2).
-            <View style={[styles.footer, { bottom: footerBottom }]}>
+            <View style={[styles.footer, { paddingBottom: footerBottom }]}>
               {session.completedAt ? (
                 <Button
                   label="Ver resultado"
@@ -404,7 +414,7 @@ export default function SessionScreen() {
                   label={
                     finishing
                       ? 'Finalizando…'
-                      : `Finalizar treino · ${counts.done} de ${counts.total}`
+                      : `Finalizar treino (${counts.done} de ${counts.total} séries)`
                   }
                   disabled={finishing}
                   onPress={() => (pending > 0 ? setConfirmingFinish(true) : void finish())}
@@ -416,7 +426,7 @@ export default function SessionScreen() {
             offer={undo}
             onExpire={() => setUndo(null)}
             // Acima da barra de finalizar, nunca por cima dela.
-            bottom={footerBottom + BUTTON_HEIGHT + spacing.md}
+            bottom={footerBottom + BUTTON_HEIGHT + spacing.xl}
           />
 
         </>
@@ -466,9 +476,36 @@ export default function SessionScreen() {
                 isCurrent={exerciseKey(item) === currentKey}
                 onMeasure={reportHeight}
                 onFinished={scrollToExercise}
+                onSetDone={reportSetDone}
               />
             )}
           />
+        ) : null}
+
+        {/* Pulado nao some: fica aqui, com o "Desfazer" sempre a mao. O aviso
+            de baixo dura poucos segundos, e nos dois testes ele passou batido. */}
+        {skippedItems.length > 0 ? (
+          <Animated.View layout={'layout' in listMotion ? listMotion.layout : undefined}>
+            <Card>
+              <Label>PULADOS HOJE</Label>
+              {skippedItems.map((skippedItem) => (
+                <View key={skippedItem.id} style={styles.skippedRow}>
+                  <Body numberOfLines={1} style={styles.skippedName}>
+                    {skippedItem.name}
+                  </Body>
+                  <Button
+                    variant="inline"
+                    label="Desfazer"
+                    accessibilityLabel={`Desfazer, trazer ${skippedItem.name} de volta`}
+                    onPress={() => {
+                      setUndo(null);
+                      void restoreSkipped(skippedItem.id);
+                    }}
+                  />
+                </View>
+              ))}
+            </Card>
+          </Animated.View>
         ) : null}
 
         {exercises.length === 0 ? (
@@ -537,7 +574,7 @@ export default function SessionScreen() {
       <ConfirmModal
         visible={confirmingFinish}
         title={`Finalizar com ${pending} ${pending === 1 ? 'série pendente' : 'séries pendentes'}?`}
-        message="O que não foi marcado não entra no volume de hoje."
+        message="As séries não marcadas não contam no total de hoje."
         cancelLabel="Voltar ao treino"
         confirmLabel="Finalizar"
         onClose={() => setConfirmingFinish(false)}
@@ -696,6 +733,8 @@ type CardProps = {
   onMeasure: (key: string, height: number) => void;
   /** A ultima serie acabou de ser marcada: a tela rola ate o proximo. */
   onFinished: (key: string) => void;
+  /** Uma serie foi marcada: a tela mostra o aviso com "Desfazer". */
+  onSetDone: (message: string, onUndo: () => void) => void;
 };
 
 const ExerciseCard = memo(
@@ -719,6 +758,7 @@ const ExerciseCard = memo(
     prev.isCurrent === next.isCurrent &&
     prev.onMeasure === next.onMeasure &&
     prev.onFinished === next.onFinished &&
+    prev.onSetDone === next.onSetDone &&
     sameSessionExercise(prev.item, next.item),
 );
 
@@ -982,7 +1022,7 @@ function RunExerciseCard(props: CardProps) {
  * de apagar e reinserir N linhas a cada toque num peso so.
  */
 function StrengthExerciseCard(props: CardProps) {
-  const { item, sessionId, onDraft, isCurrent, onMeasure, onFinished } = props;
+  const { item, sessionId, onDraft, isCurrent, onMeasure, onFinished, onSetDone } = props;
   const [rows, setRows] = useState<SetDraft[]>(item.rows);
   // Derivado, nao estado: o exercicio esta feito quando toda serie esta. Dois
   // estados para a mesma verdade e como ela divergia antes.
@@ -1150,9 +1190,18 @@ function StrengthExerciseCard(props: CardProps) {
     if (!row) return;
     confirm();
 
-    const nextRows = rows.map((current, position) =>
-      position === index ? { ...current, done: !current.done } : current,
-    );
+    // No primeiro treino toda serie nasce em 0 kg: a proxima por fazer herda o
+    // peso que acabou de ser usado, para nao digitar o mesmo numero quatro vezes.
+    const heir = row.done
+      ? -1
+      : rows.findIndex((r, position) => position > index && !r.done && r.weightKg === 0);
+    const inherits = heir >= 0 && row.weightKg > 0;
+
+    const nextRows = rows.map((current, position) => {
+      if (position === index) return { ...current, done: !current.done };
+      if (inherits && position === heir) return { ...current, weightKg: row.weightKg };
+      return current;
+    });
     setRows(nextRows);
 
     if (row.id) {
@@ -1162,6 +1211,8 @@ function StrengthExerciseCard(props: CardProps) {
       const merged = { ...pendingPatches.current.get(row.id), done: !row.done };
       pendingPatches.current.delete(row.id);
       void commitRowNow(row.id, merged);
+      const heirId = inherits ? rows[heir].id : null;
+      if (heirId) scheduleRowCommit(heirId, { weightKg: row.weightKg });
     } else {
       schedule({ rows: nextRows });
     }
@@ -1169,7 +1220,26 @@ function StrengthExerciseCard(props: CardProps) {
     // A ultima serie: a tela rola ate o proximo exercicio. O card fecha pelo
     // efeito de `isCurrent`, quando a tela recalcula quem e a vez.
     if (allDone(nextRows)) onFinished(item.exerciseId);
+
+    if (!row.done) {
+      onSetDone(`Série ${index + 1} concluída`, () => undoSetRef.current(index));
+    }
   };
+
+  /**
+   * Desmarca a serie pelo estado de AGORA, e nao pelo de quando o aviso abriu:
+   * entre os dois a escrita volta do banco e troca os ids das linhas.
+   */
+  const undoSet = (index: number) => {
+    if (!rows[index]?.done) return;
+    toggleSet(index);
+    setExpanded(true);
+  };
+  const undoSetRef = useRef(undoSet);
+  useEffect(() => {
+    undoSetRef.current = undoSet;
+  });
+  const lastDone = rows.reduce((last, row, index) => (row.done ? index : last), -1);
 
   // O chevron gira em vez de trocar de icone: diz que o cabecalho abre, e para
   // onde. Rotacao nao muda forma nem tamanho (§10), e `useFlag` ja passa pelo
@@ -1279,8 +1349,17 @@ function StrengthExerciseCard(props: CardProps) {
         </Pressable>
         <ExerciseMenu
           {...props}
-          extraActions={
-            rows.length > 1
+          extraActions={[
+            ...(lastDone >= 0
+              ? [
+                  {
+                    label: 'Desfazer última série',
+                    detail: `a série ${lastDone + 1} volta a ficar por fazer`,
+                    onPress: () => undoSet(lastDone),
+                  },
+                ]
+              : []),
+            ...(rows.length > 1
               ? [
                   {
                     label: 'Remover a última série',
@@ -1297,8 +1376,8 @@ function StrengthExerciseCard(props: CardProps) {
                     onPress: () => removeRow(rows.length - 1),
                   },
                 ]
-              : []
-          }
+              : []),
+          ]}
           beforeLeave={() => {
             discard();
             for (const timer of rowTimers.current.values()) clearTimeout(timer);
@@ -1449,9 +1528,15 @@ async function loadSession(id: string) {
   const routineName = routines.find((routine) => routine.id === session.routineId)?.name.trim();
   const title = routineName || weekdayName(weekdayOf(fromDateKey(session.date)));
 
+  const skippedItems = session.skippedExerciseIds.map((exerciseId) => ({
+    id: exerciseId,
+    name: catalog.find((candidate) => candidate.id === exerciseId)?.name ?? 'Exercício',
+  }));
+
   return {
     session,
     title,
+    skippedItems,
     items: applyOrder(items, session.exerciseOrder, exerciseKey),
     catalog,
     routineId: session.routineId,
@@ -1598,10 +1683,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  // Faixa opaca: sem ela o botao flutuava por cima dos cards, e os dois se
+  // misturavam.
   footer: {
     position: 'absolute',
-    left: layout.screen,
-    right: layout.screen,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: spacing.md,
+    paddingHorizontal: layout.screen,
+    backgroundColor: theme.background,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.outlineVariant,
   },
   more: {
     // Alvo visual pequeno, alvo de toque grande (hitSlop): o ⋯ nao pode
@@ -1619,6 +1712,15 @@ const styles = StyleSheet.create({
     minHeight: layout.touch,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
+  },
+  skippedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingTop: spacing.md,
+  },
+  skippedName: {
+    flex: 1,
   },
   addExercise: {
     flexDirection: 'row',

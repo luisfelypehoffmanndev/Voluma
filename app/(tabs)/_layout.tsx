@@ -9,8 +9,8 @@ import { useTabBarGeometry } from '@/ui/tabBar';
 
 /**
  * Barra de abas da linguagem Blink (Design/design.md §5): largura cheia,
- * opaca, colada no fundo, com divisor de 1px em cima. Icones Ionicons sem
- * rotulo: contorno quando inativos, preenchidos quando ativos.
+ * opaca, colada no fundo, com divisor de 1px em cima. Icones Phosphor com
+ * o nome embaixo: contorno quando inativos, preenchidos quando ativos.
  *
  * Sem botao central: comecar o treino e o botao principal da aba Hoje.
  * O nome de cada aba continua para o leitor de tela (`tabBarAccessibilityLabel`).
@@ -22,7 +22,7 @@ export default function TabsLayout() {
 
   if (onboarding === 'needed') return <Redirect href="/onboarding" />;
 
-  // A aba ativa acende em branco, preenchida; o vermelho fica nos detalhes.
+  // A aba ativa acende em branco, preenchida.
   const tab = (label: string, Icon: (props: IconProps) => React.ReactElement, _color: string) => ({
     title: label,
     tabBarAccessibilityLabel: label,

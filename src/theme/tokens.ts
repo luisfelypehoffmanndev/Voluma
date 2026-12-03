@@ -11,8 +11,8 @@ import Constants from 'expo-constants';
 
 import { HEX_COLOR, hexToRgba, textOn } from './color';
 
-/** O vermelho da marca: o accent do app padrao, e o de qualquer config sem accent valido. */
-const BRAND_ACCENT = '#B83B3B';
+/** O branco da marca: o accent do app padrao, e o de qualquer config sem accent valido. */
+const BRAND_ACCENT = '#F2F2F2';
 
 // Cada academia traz o proprio accent em `extra.theme` (gyms/<slug>/config.json).
 const configuredAccent: unknown = Constants.expoConfig?.extra?.theme?.accent;
@@ -76,7 +76,7 @@ export const colors = {
    *
    * Num app de academia, e a cor da academia (`ACCENT`, acima).
    */
-  // Preto, branco e uma cor de destaque: o vermelho do Voluma, ou a cor da
+  // Preto e branco: o destaque do Voluma e o proprio branco, ou a cor da
   // academia quando o app e de uma academia (`ACCENT`, acima).
   accent: ACCENT,
   /** pontos apagados do dot-matrix (dias sem treino) */
@@ -586,10 +586,8 @@ export function useThemeColors(): ThemeColors {
 export const theme: ThemeColors = palette.dark;
 
 /**
- * Cor de identidade por secao. O app monocromatico era bonito e mudo: quem tem
- * dificuldade para se localizar (pense numa pessoa idosa) nao sabia em que
- * parte do app estava. Agora cada aba tem uma cor que aparece no icone ao lado
- * do titulo, na aba ativa da barra e nos icones daquela tela.
+ * Cor de destaque por secao: o branco do Voluma, ou a cor da academia. Quem diz
+ * em que parte do app a pessoa esta e o titulo da tela e o nome na barra.
  */
 export const section = {
   today: ACCENT,
@@ -642,7 +640,7 @@ export const hitSlop = { top: 12, bottom: 12, left: 12, right: 12 } as const;
  * dele: la a escrita no servidor so sai quando esta janela fecha, e os dois
  * relogios tem que medir a mesma coisa.
  */
-export const UNDO_WINDOW = 5000;
+export const UNDO_WINDOW = 8000;
 
 /**
  * Icone de aba: o estado vem de aceso/apagado, nao de duas cores.

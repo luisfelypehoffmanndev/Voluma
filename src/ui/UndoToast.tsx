@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
-import { radius, spacing, UNDO_WINDOW } from '@/theme/tokens';
+import { fonts, radius, spacing, theme, UNDO_WINDOW } from '@/theme/tokens';
 
 import { GlassSurface } from './GlassSurface';
 import { useFlag } from './motion';
@@ -83,7 +83,7 @@ export function UndoToast({ offer, onExpire, bottom }: Props) {
           }}
         >
           <View style={styles.undo}>
-            <Body>Desfazer</Body>
+            <Body style={styles.undoText}>Desfazer</Body>
           </View>
         </PressableSurface>
       </GlassSurface>
@@ -108,6 +108,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   undo: {
+    backgroundColor: theme.primaryContainer,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
+  },
+  undoText: {
+    fontFamily: fonts.sansSemiBold,
+    color: theme.onPrimary,
   },
 });

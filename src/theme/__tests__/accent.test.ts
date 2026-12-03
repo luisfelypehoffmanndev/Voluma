@@ -1,7 +1,7 @@
 /**
  * O accent sai da config do build (e do OTA). Uma config sem accent, ou com um
  * valor que nao e cor, nao pode deixar o app sem a cor de destaque: vale o
- * laranja da marca.
+ * branco da marca.
  */
 
 type Tokens = typeof import('../tokens');
@@ -31,9 +31,9 @@ it.each([
   ['sem tema', {}],
   ['accent que nao e cor', { theme: { accent: 'laranja' } }],
   ['hex curto', { theme: { accent: '#F50' } }],
-])('%s: fica o vermelho da marca', (_caso, extra) => {
+])('%s: fica o branco da marca', (_caso, extra) => {
   const { colors, chart } = tokensWith(extra);
 
-  expect(colors.accent).toBe('#B83B3B');
-  expect(chart.area).toBe('rgba(184,59,59,0.18)');
+  expect(colors.accent).toBe('#F2F2F2');
+  expect(chart.area).toBe('rgba(242,242,242,0.18)');
 });

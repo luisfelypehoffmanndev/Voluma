@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -8,11 +9,13 @@ import {
   listSessionSets,
   targetsForWeek,
   trainedDates,
+  volumeByDate,
   type WeekExercise,
 } from '@/db/repo';
 import { currentStreak } from '@/domain/streak';
 import { dayTitle, workoutState, type WorkoutState } from '@/domain/today';
-import { routineForWeekday, toDateKey, weekStartKey, weekdayName, weekdayOf } from '@/domain/week';
+import { formatVolume } from '@/domain/volume';
+import { lastNDays, routineForWeekday, toDateKey, weekStartKey, weekdayName, weekdayOf } from '@/domain/week';
 import { useQuery } from '@/store/data';
 import { fonts, layout, muscleColor, section, shape, spacing, theme, tint } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -23,7 +26,7 @@ import { Header, Screen } from '@/ui/Screen';
 import { useTabBarClearance } from '@/ui/tabBar';
 import { Reveal } from '@/ui/Reveal';
 import { Body, Label, Meta } from '@/ui/Text';
-import { BarbellIcon, CheckIcon, TodayIcon } from '@/ui/icons';
+import { CheckIcon, ChevronRightIcon, HelpIcon } from '@/ui/icons';
 import { MovementFigure } from '@/ui/MovementFigure';
 import { artSlugFor } from '@/movements/library';
 import { useStartWorkout } from '@/ui/useStartWorkout';
@@ -34,13 +37,14 @@ import { useStartWorkout } from '@/ui/useStartWorkout';
  */
 export default function HomeScreen() {
   const clearance = useTabBarClearance();
+  const router = useRouter();
   const openWorkout = useStartWorkout();
   const { data, loading, error, reload } = useQuery(useCallback(() => loadHome(), []));
 
   if (error) {
     return (
       <Screen>
-        <Header title="Hoje" subtitle={todaySubtitle()} badge={{ icon: <TodayIcon size={26} color="#FFFFFF" filled />, color: section.today }} />
+        <TodayHeader />
         <LoadError error={error} onRetry={reload} />
       </Screen>
     );
@@ -49,7 +53,7 @@ export default function HomeScreen() {
   if (loading || !data) {
     return (
       <Screen>
-        <Header title="Hoje" subtitle={todaySubtitle()} badge={{ icon: <TodayIcon size={26} color="#FFFFFF" filled />, color: section.today }} />
+        <TodayHeader />
         <ActivityIndicator color={theme.outline} />
       </Screen>
     );
@@ -63,7 +67,7 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <Header title="Hoje" subtitle={todaySubtitle()} badge={{ icon: <TodayIcon size={26} color="#FFFFFF" filled />, color: section.today }} />
+      <TodayHeader />
       <Reveal style={styles.reveal}>
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
@@ -75,10 +79,7 @@ export default function HomeScreen() {
                 precisar de texto. */}
             <View style={styles.heroHead}>
               <View style={styles.heroText}>
-                <View style={styles.kicker}>
-                  <BarbellIcon size={16} color={section.today} />
-                  <Label>{hasPlan ? 'TREINO DE HOJE' : 'HOJE'}</Label>
-                </View>
+                <Meta>{hasPlan ? 'Treino de hoje' : 'Hoje'}</Meta>
                 <Text style={styles.heroName} maxFontSizeMultiplier={1.3}>
                   {hasPlan ? today.name : 'Dia de descanso'}
                 </Text>
@@ -154,6 +155,23 @@ export default function HomeScreen() {
             ))}
           </View>
 
+          {/* O volume da semana na primeira tela: no teste, quem procurou por
+              ele so na aba Historico se perdeu (cenario 7). */}
+          <Card
+            onPress={() => router.navigate({ pathname: '/history', params: { view: 'numbers' } })}
+          >
+            <View style={styles.volume}>
+              <View style={styles.rowText}>
+                <Body style={styles.rowNameText}>Volume dos últimos 7 dias</Body>
+                <Meta>Todo o peso que você levantou</Meta>
+              </View>
+              <Text style={styles.volumeNumber} maxFontSizeMultiplier={1.2}>
+                {`${formatVolume(data.weekVolume)} kg`}
+              </Text>
+              <ChevronRightIcon size={18} color={theme.outline} />
+            </View>
+          </Card>
+
           {hasPlan ? (
             <>
               <Label style={styles.section}>EXERCÍCIOS</Label>
@@ -181,6 +199,22 @@ export default function HomeScreen() {
         </ScrollView>
       </Reveal>
     </Screen>
+  );
+}
+
+/** O mesmo topo nos tres estados da tela, com a Ajuda sempre a um toque. */
+function TodayHeader() {
+  const router = useRouter();
+  return (
+    <Header
+      title="Hoje"
+      subtitle={todaySubtitle()}
+      action={{
+        icon: <HelpIcon size={24} color={theme.onSurface} />,
+        onPress: () => router.push('/help'),
+        accessibilityLabel: 'Ajuda',
+      }}
+    />
   );
 }
 
@@ -228,12 +262,14 @@ async function loadHome() {
 
   // A sequencia nao tem janela: desde quando o app existe (regra do Luis, de
   // "dia treinado" ser serie feita com carga, vem de `trainedDates`).
-  const [routines, session, trainedWeek, trainedAll, catalog] = await Promise.all([
+  const last7 = lastNDays(now, 7);
+  const [routines, session, trainedWeek, trainedAll, catalog, volumes] = await Promise.all([
     listRoutines(),
     getSessionByDate(todayKey),
     trainedDates(weekKeys[0], weekKeys[6]),
     trainedDates(STREAK_SINCE, todayKey),
     listExercises(),
+    volumeByDate(last7[0], todayKey),
   ]);
   const groupOf = new Map(catalog.map((exercise) => [exercise.id, exercise.muscleGroup]));
 
@@ -274,6 +310,7 @@ async function loadHome() {
 
   return {
     current: current?.exerciseName ?? null,
+    weekVolume: [...volumes.values()].reduce((sum, kg) => sum + kg, 0),
     groups,
     groupOf: Object.fromEntries(groupOf),
     today: {
@@ -345,7 +382,7 @@ const styles = StyleSheet.create({
     width: 104,
     height: 104,
     borderRadius: shape.card,
-    backgroundColor: tint(section.today, 0.16),
+    backgroundColor: theme.surfaceContainerHigh,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -386,6 +423,17 @@ const styles = StyleSheet.create({
   streak: {
     textAlign: 'center',
     color: theme.onSurface,
+  },
+  volume: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  volumeNumber: {
+    fontFamily: fonts.displayBold,
+    fontSize: 20,
+    color: theme.onSurface,
+    fontVariant: ['tabular-nums'],
   },
   section: {
     marginTop: layout.sectionGap - layout.cardGap,

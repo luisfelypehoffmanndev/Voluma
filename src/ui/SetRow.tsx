@@ -61,6 +61,7 @@ function TableSet({ index, done, onToggle }: Props) {
 }
 
 function HeroSet({
+  index,
   reps,
   weightKg,
   accent = false,
@@ -84,7 +85,7 @@ function HeroSet({
 
       <View style={styles.steppers}>
         <BigStepper
-          label="CARGA"
+          label="PESO"
           unit="kg"
           value={weightKg}
           format={formatWeight}
@@ -96,7 +97,7 @@ function HeroSet({
           onChange={onChangeWeight}
         />
         <BigStepper
-          label="REPS"
+          label="REPETIÇÕES"
           unit=""
           value={reps}
           format={String}
@@ -111,7 +112,7 @@ function HeroSet({
 
       <Button
         variant={accent ? 'primary' : 'inline'}
-        label="Concluir série"
+        label={`Concluir série ${index}`}
         onPress={onToggle}
       />
     </View>
@@ -248,9 +249,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     marginVertical: spacing.sm,
     gap: spacing.md,
-  },
-  heroLabel: {
-    textAlign: 'center',
   },
   center: {
     textAlign: 'center',
